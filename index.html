@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ダミヤン音声パターン生成ツール</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <h1>ダミヤン音声パターン生成ツール</h1>
+      <p class="subtitle">個人練習用・ローカル完結版（スマホ対応）</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card" aria-labelledby="generator-heading">
+      <h2 id="generator-heading" class="card-title">波形生成</h2>
+
+      <!-- 周波数入力 -->
+      <div class="form-group">
+        <label for="frequency" class="form-label">周波数 (Hz)</label>
+        <div class="freq-row">
+          <input
+            type="number"
+            id="frequency"
+            inputmode="numeric"
+            min="1"
+            max="20000"
+            step="1"
+            value="440"
+            placeholder="例: 440"
+          />
+          <span class="unit">Hz</span>
+        </div>
+        <div class="preset-chips" aria-label="周波数プリセット">
+          <button type="button" class="chip-btn" data-freq="440">440 Hz</button>
+          <button type="button" class="chip-btn" data-freq="880">880 Hz</button>
+          <button type="button" class="chip-btn" data-freq="1000">1000 Hz</button>
+          <button type="button" class="chip-btn" data-freq="2000">2000 Hz</button>
+        </div>
+      </div>
+
+      <!-- 12ステップパターン選択 -->
+      <div class="form-group">
+        <div class="label-row">
+          <span class="form-label">パターン選択（0.5秒 × 12ステップ = 6秒）</span>
+        </div>
+        <p class="hint">1〜3はストップビット（常時OFF）、4〜12をタップしてON/OFFを切り替えます。</p>
+        <div class="pattern-grid" role="group" aria-label="12ビット音声パターン">
+          <button type="button" id="btn1" class="pattern-btn stop-bit" disabled aria-label="ステップ1 ストップビット">1</button>
+          <button type="button" id="btn2" class="pattern-btn stop-bit" disabled aria-label="ステップ2 ストップビット">2</button>
+          <button type="button" id="btn3" class="pattern-btn stop-bit" disabled aria-label="ステップ3 ストップビット">3</button>
+          <button type="button" id="btn4" class="pattern-btn toggle-btn" data-step="4" aria-pressed="false">4</button>
+          <button type="button" id="btn5" class="pattern-btn toggle-btn" data-step="5" aria-pressed="false">5</button>
+          <button type="button" id="btn6" class="pattern-btn toggle-btn" data-step="6" aria-pressed="false">6</button>
+          <button type="button" id="btn7" class="pattern-btn toggle-btn" data-step="7" aria-pressed="false">7</button>
+          <button type="button" id="btn8" class="pattern-btn toggle-btn" data-step="8" aria-pressed="false">8</button>
+          <button type="button" id="btn9" class="pattern-btn toggle-btn" data-step="9" aria-pressed="false">9</button>
+          <button type="button" id="btn10" class="pattern-btn toggle-btn" data-step="10" aria-pressed="false">10</button>
+          <button type="button" id="btn11" class="pattern-btn toggle-btn" data-step="11" aria-pressed="false">11</button>
+          <button type="button" id="btn12" class="pattern-btn toggle-btn" data-step="12" aria-pressed="false">12</button>
+        </div>
+        <div class="pattern-actions">
+          <button type="button" id="btn-all-on" class="sub-btn">4〜12 全ON</button>
+          <button type="button" id="btn-all-off" class="sub-btn">全OFF</button>
+          <button type="button" id="btn-random" class="sub-btn">ランダム</button>
+        </div>
+      </div>
+
+      <!-- 背景音合成 -->
+      <div class="form-group">
+        <label for="mp3file" class="form-label">背景音 (MP3 / 任意)</label>
+        <div class="file-row">
+          <input type="file" id="mp3file" accept="audio/mpeg,audio/mp3,.mp3,audio/*" />
+          <button type="button" id="clear-file-btn" class="sub-btn hidden">解除</button>
+        </div>
+        <p id="file-info" class="hint">背景音を選択しない場合は、6秒間の基本パターンのみ生成します。</p>
+      </div>
+
+      <!-- 合成比率 -->
+      <div class="form-group">
+        <div class="label-row">
+          <label for="mix-ratio" class="form-label">合成比率（波形 : 背景音）</label>
+          <span class="ratio-badge"><span id="mix-ratio-value">50</span>% : <span id="bg-ratio-value">50</span>%</span>
+        </div>
+        <input type="range" id="mix-ratio" min="0" max="100" value="50" />
+      </div>
+
+      <!-- 生成ボタン -->
+      <div class="generate-row">
+        <button type="button" id="generate-btn" class="primary-btn">音声を生成</button>
+      </div>
+
+      <p id="status-msg" class="status-msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- 再生コントロールカード -->
+    <section class="card" aria-labelledby="player-heading">
+      <h2 id="player-heading" class="card-title">再生・ループ</h2>
+
+      <audio id="audio-player" controls loop playsinline></audio>
+
+      <div class="loop-panel">
+        <div class="mode-switch" role="tablist" aria-label="ループモード切替">
+          <button type="button" id="mode-infinite-btn" class="mode-btn active" role="tab" aria-selected="true">停止するまでループ</button>
+          <button type="button" id="mode-1min-btn" class="mode-btn" role="tab" aria-selected="false">1分間ループ</button>
+        </div>
+
+        <div class="timer-display">
+          <span id="timer-label" class="timer-label">ループ再生 経過時間</span>
+          <span id="timer-value" class="timer-value">00:00</span>
+        </div>
+        <div id="progress-track" class="progress-track hidden" aria-hidden="true">
+          <div id="timer-progress" class="progress-bar"></div>
+        </div>
+        <div class="loop-controls">
+          <button type="button" id="loop-play-btn" class="accent-btn" disabled>ループ再生</button>
+          <button type="button" id="loop-stop-btn" class="sub-btn" disabled>停止 / リセット</button>
+        </div>
+      </div>
+
+      <div class="download-row">
+        <a id="download-btn" class="download-btn disabled" download="damyan_pattern.wav" aria-disabled="true">WAVファイルを保存</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
