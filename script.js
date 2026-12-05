@@ -142,18 +142,40 @@
   });
 
   // 基本パターン波形（Float32Array、6秒分）を生成
+  // 倍音（歪み・クリックノイズ）を抑えるため、ヘッドルームを確保した振幅と
+  // ON/OFF境界へのコサインフェードを適用した純音（単一正弦波）を生成する
+  const PURE_TONE_AMPLITUDE = 0.4; // 約 -8 dBFS（DAC・スピーカー歪み防止）
+  const FADE_DURATION_SEC = 0.005; // 5ms コサインフェード（クリック・高調波防止）
+
   function generateBasePattern(frequency, bits, sampleRate) {
     const samplesPerStep = Math.floor(sampleRate * STEP_DURATION_SEC);
     const totalSamples = samplesPerStep * TOTAL_STEPS;
     const output = new Float32Array(totalSamples);
     const twoPiF = 2 * Math.PI * frequency;
+    const fadeSamples = Math.min(
+      Math.floor(sampleRate * FADE_DURATION_SEC),
+      Math.floor(samplesPerStep / 4)
+    );
 
     for (let step = 0; step < TOTAL_STEPS; step++) {
       if (bits[step] === 1) {
         const start = step * samplesPerStep;
+        const prevBit = step > 0 ? bits[step - 1] : 0;
+        const nextBit = step < TOTAL_STEPS - 1 ? bits[step + 1] : 0;
+        const needFadeIn = prevBit === 0;
+        const needFadeOut = nextBit === 0;
+
         for (let i = 0; i < samplesPerStep; i++) {
+          let env = 1.0;
+          if (needFadeIn && i < fadeSamples) {
+            env *= 0.5 * (1 - Math.cos((Math.PI * i) / fadeSamples));
+          }
+          if (needFadeOut && i >= samplesPerStep - fadeSamples) {
+            const rem = samplesPerStep - 1 - i;
+            env *= 0.5 * (1 - Math.cos((Math.PI * rem) / fadeSamples));
+          }
           const t = (start + i) / sampleRate;
-          output[start + i] = Math.sin(twoPiF * t);
+          output[start + i] = Math.sin(twoPiF * t) * PURE_TONE_AMPLITUDE * env;
         }
       }
     }
@@ -205,7 +227,7 @@
     let offset = 44;
     for (let i = 0; i < samples.length; i++) {
       const clamped = Math.max(-1, Math.min(1, samples[i]));
-      const int16 = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+      const int16 = Math.round(clamped * 0x7fff);
       view.setInt16(offset, int16, true);
       offset += 2;
     }
